@@ -23,6 +23,9 @@ use cebe\openapi\spec\Type;
  */
 abstract class SpecBaseObject implements SpecObjectInterface, DocumentContextInterface
 {
+    /** @var array<class-string, array> attributes() of each class: the list is the same for every object of a class */
+    private static $_attributesByClass = [];
+
     private $_properties = [];
     private $_errors = [];
 
@@ -373,10 +376,11 @@ abstract class SpecBaseObject implements SpecObjectInterface, DocumentContextInt
         if (array_key_exists($name, $defaults)) {
             return $defaults[$name];
         }
-        if (isset($this->attributes()[$name])) {
-            if (is_array($this->attributes()[$name])) {
+        $type = (self::$_attributesByClass[static::class] ??= $this->attributes())[$name] ?? null;
+        if ($type !== null) {
+            if (is_array($type)) {
                 return [];
-            } elseif ($this->attributes()[$name] === Type::BOOLEAN) {
+            } elseif ($type === Type::BOOLEAN) {
                 return false;
             }
             return null;
@@ -391,7 +395,11 @@ abstract class SpecBaseObject implements SpecObjectInterface, DocumentContextInt
 
     public function __isset($name)
     {
-        if (isset($this->_properties[$name]) || isset($this->attributeDefaults()[$name]) || isset($this->attributes()[$name])) {
+        if (
+            isset($this->_properties[$name])
+            || isset((self::$_attributesByClass[static::class] ??= $this->attributes())[$name])
+            || isset($this->attributeDefaults()[$name])
+        ) {
             return $this->__get($name) !== null;
         }
 
